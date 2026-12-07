@@ -30,7 +30,7 @@ spec.loader.exec_module(example)
 class ScoreMaskTests(unittest.TestCase):
     def setUp(self):
         ready = patch("maskrf.api.prepare_solver", return_value=dict(os.environ))
-        ready.start()
+        self.prepare_solver = ready.start()
         self.addCleanup(ready.stop)
 
     def test_squared_and_maximum_errors(self):
@@ -141,9 +141,11 @@ class ScoreMaskTests(unittest.TestCase):
                         str(target),
                         "--out",
                         str(out),
+                        "--install-solver",
                     ]
                 )
             self.assertEqual(returncode, 0)
+            self.prepare_solver.assert_called_once_with(solver_install="auto")
             value = float(output.getvalue())
             self.assertEqual(output.getvalue(), f"{value}\n")
             # 60-digit Decimal reference from the fixture's real/imaginary components.

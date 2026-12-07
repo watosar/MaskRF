@@ -16,9 +16,13 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
+from solver_stub import complete_solver
+
+import maskrf.__main__ as cli
 from maskrf import SimulationError, evaluate_mask, load_response, runtime
 
 PROJECT = Path(__file__).resolve().parents[1]
+MASK = PROJECT / "examples/data/fig3a-mask.csv"
 
 
 class RuntimeTests(unittest.TestCase):
@@ -118,12 +122,12 @@ class RuntimeTests(unittest.TestCase):
         self.assertFalse((self.directory / "data").exists())
         self.assertFalse((self.directory / "state").exists())
 
-    def test_declining_api_install_keeps_stdout_and_output_directory_empty(self):
+    def test_api_requires_install_permission_without_prompting(self):
         out = self.directory / "api-output"
         output, errors = io.StringIO(), io.StringIO()
         with (
             patch.dict(os.environ, self.environment, clear=True),
-            patch("sys.stdin", io.StringIO("n\n")),
+            patch("builtins.input", side_effect=AssertionError("Unexpected prompt")),
             patch.object(
                 runtime,
                 "_install_solver",
@@ -131,12 +135,66 @@ class RuntimeTests(unittest.TestCase):
             ),
             contextlib.redirect_stdout(output),
             contextlib.redirect_stderr(errors),
-            self.assertRaisesRegex(SimulationError, "中止"),
+            self.assertRaisesRegex(SimulationError, "openEMS.*CSXCAD"),
         ):
-            evaluate_mask(PROJECT / "examples/data/fig3a-mask.csv", out)
+            evaluate_mask(MASK, out)
         self.assertEqual(output.getvalue(), "")
-        self.assertIn("(Y/n)", errors.getvalue())
+        self.assertEqual(errors.getvalue(), "")
         self.assertFalse(out.exists())
+        self.assertFalse((self.directory / "data").exists())
+
+    def test_api_and_cli_can_install_without_prompting(self):
+        run = subprocess.run
+
+        def simulate(command, **kwargs):
+            if "-m" in command:
+                self.assertIn("--solver-install=never", command)
+                return complete_solver(command, **kwargs)
+            return run(command, **kwargs)
+
+        for entrypoint in ("api", "cli"):
+            data = self.directory / f"{entrypoint}-data"
+            out = self.directory / f"{entrypoint}-output"
+            command = [
+                "maskrf",
+                "evaluate",
+                "--mask",
+                str(MASK),
+                "--out",
+                str(out),
+                "--solver-install=auto",
+            ]
+            output, errors = io.StringIO(), io.StringIO()
+            with (
+                self.subTest(entrypoint=entrypoint),
+                patch.dict(
+                    os.environ,
+                    dict(self.environment, XDG_DATA_HOME=str(data)),
+                    clear=True,
+                ),
+                patch(
+                    "builtins.input", side_effect=AssertionError("Unexpected prompt")
+                ),
+                patch.object(
+                    runtime, "_install_solver", side_effect=self.installed_files
+                ),
+                patch("maskrf.api.subprocess.run", side_effect=simulate),
+                contextlib.redirect_stdout(output),
+                contextlib.redirect_stderr(errors),
+            ):
+                if entrypoint == "api":
+                    response = evaluate_mask(MASK, out, install_solver=True)
+                    self.assertEqual(response.execution, "simulated")
+                    self.assertEqual(output.getvalue(), "")
+                else:
+                    with patch.object(sys, "argv", command):
+                        cli.main()
+                    self.assertEqual(
+                        json.loads(output.getvalue())["execution"], "simulated"
+                    )
+                self.assertTrue(data.is_dir())
+                self.assertTrue((out / "response.json").is_file())
+                self.assertNotIn("(Y/n)", errors.getvalue())
 
     def test_cached_wheels_are_installed_into_the_active_python(self):
         def install(command, *, env, stdout, stderr, check):
@@ -231,33 +289,42 @@ class RuntimeTests(unittest.TestCase):
         )
         self.assertEqual(matplotlib, str(self.directory / "cache/maskrf/matplotlib"))
 
-    def test_declining_first_install_does_not_create_output(self):
-        out = self.directory / "inspection"
+    def test_cli_prompt_and_never_policies_can_decline_installation(self):
         self.environment["MPLCONFIGDIR"] = str(self.directory / "cache/matplotlib")
-        result = subprocess.run(
-            [
-                "uv",
-                "run",
-                "--no-sync",
-                "python",
-                "-m",
-                "maskrf",
-                "inspect",
-                "--config",
-                str(PROJECT / "examples/configs/straight_fine.yaml"),
-                "--out",
-                str(out),
-            ],
-            input="n\n",
-            env=self.environment,
-            capture_output=True,
-            text=True,
-            check=False,
-        )
-        self.assertEqual(result.returncode, 1)
-        self.assertIn("(Y/n)", result.stderr)
-        self.assertEqual(result.stdout, "")
-        self.assertFalse(out.exists())
+        out = self.directory / "analysis"
+        for command in ("evaluate", "inspect"):
+            for prompt, options in ((True, []), (False, ["--solver-install=never"])):
+                with self.subTest(command=command, prompt=prompt):
+                    result = subprocess.run(
+                        [
+                            "uv",
+                            "run",
+                            "--no-sync",
+                            "python",
+                            "-m",
+                            "maskrf",
+                            command,
+                            "--mask",
+                            str(MASK),
+                            "--out",
+                            str(out),
+                            *options,
+                        ],
+                        input="n\n",
+                        env=self.environment,
+                        capture_output=True,
+                        text=True,
+                        check=False,
+                    )
+                    self.assertEqual(result.returncode, 1, result.stderr)
+                    self.assertEqual("(Y/n)" in result.stderr, prompt)
+                    self.assertEqual(result.stdout, "")
+                    self.assertFalse(out.exists())
+                    if command == "evaluate":
+                        self.assertEqual(
+                            json.loads(result.stderr.splitlines()[-1])["status"],
+                            "failed",
+                        )
         self.assertFalse((self.directory / "data").exists())
 
     def test_missing_required_option_does_not_prompt_for_installation(self):

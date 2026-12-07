@@ -17,7 +17,7 @@ from pathlib import Path
 import numpy as np
 import yaml
 
-from .api import DEFAULT_CONFIG, _completed_excitations, read_mask
+from .api import DEFAULT_CONFIG, _completed_excitations, _evaluate_mask, read_mask
 from .geometry import boxes, load_mask, mask_audit, terminal_boxes
 from .model import build
 from .runtime import configure_environment, prepare_solver
@@ -168,6 +168,7 @@ def run(c, out, source=None):
             "-m",
             "maskrf",
             "worker",
+            "--solver-install=never",
             "--run",
             str(out),
             "--excitation",
@@ -322,15 +323,24 @@ def main():
     parser.add_argument(
         "--mask", help="16x16 mask file (CSV, JSON, or PNG) for evaluate or inspect"
     )
+    parser.add_argument(
+        "--solver-install",
+        choices=("prompt", "auto", "never"),
+        default="prompt",
+        help=(
+            "If openEMS or CSXCAD is unavailable, ask before installing (prompt, "
+            "the default), install without asking (auto), or exit with an error (never)"
+        ),
+    )
     a = parser.parse_args()
     configure_environment()
     if a.command == "evaluate":
         if not a.mask or not a.out:
             parser.error("evaluate requires --mask and --out")
-        from .api import evaluate_mask
-
         try:
-            result = evaluate_mask(a.mask, a.out, config_path=a.config)
+            result = _evaluate_mask(
+                a.mask, a.out, config_path=a.config, solver_install=a.solver_install
+            )
             print(json.dumps(result.to_dict(), allow_nan=False))
         except (
             ValueError,
@@ -385,7 +395,7 @@ def main():
         if not (Path(directory) / "effective.json").is_file():
             parser.error(f"Missing effective.json in {directory}")
     try:
-        environment = prepare_solver()
+        environment = prepare_solver(solver_install=a.solver_install)
         if environment.get("LD_LIBRARY_PATH") != os.environ.get("LD_LIBRARY_PATH"):
             os.execvpe(
                 "uv",

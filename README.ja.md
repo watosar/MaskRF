@@ -20,9 +20,11 @@ Python 3.12と `uv` を使い、以下のコマンドはリポジトリのルー
 uv sync --locked --inexact
 ```
 
-初めて解析を実行するときにopenEMS・CSXCADを読み込めなければ、`インストールしますか？ (Y/n):` と確認します。Enterまたは `y` で導入して解析を続け、`n` または入力なしの終了では導入せずに中止します。ヘルプ表示と保存済み結果の読み込みでは、この確認は行いません。
+`maskrf` コマンドは、既定ではopenEMS・CSXCADを読み込めないときに `(Y/n)` で導入を確認します。Enterまたは `y` で導入して処理を続け、`n` または入力の終端で中止します。入力せずに導入を許可するには、CLIでは `--solver-install=auto`、Pythonでは `evaluate_mask` に `install_solver=True` を指定します。[CLIの導入設定](docs/usage.ja.md#ソルバの導入) · [Python API](docs/usage.ja.md#2-python-api)
 
-導入を選ぶと、openEMS-Project v0.0.36の固定コミットから共有ライブラリとPythonバインディングをビルドします。依存するUbuntuパッケージもユーザー用ディレクトリへ展開します。Pythonバインディングは、そのコマンドを実行しているPython環境へ追加します。導入先とログの場所は確認時に表示します。
+ヘルプ表示と保存済みの応答の読み込みは、ソルバの導入前でも利用できます。
+
+導入を許可すると、openEMS-Project v0.0.36の固定コミットから共有ライブラリとPythonバインディングをビルドします。依存するUbuntuパッケージもユーザー用ディレクトリへ展開します。Pythonバインディングは、実行中のPython環境へ追加します。導入を開始するときにログの場所を表示します。
 
 保存先は[XDG Base Directory仕様](https://specifications.freedesktop.org/basedir/latest/)に従います。
 
@@ -34,7 +36,7 @@ uv sync --locked --inexact
 
 XDG変数が空または相対パスの場合も既定の場所を使います。共有ライブラリの読み込み設定はMaskRFが行います。
 
-環境の同期には、追加したPythonバインディングを残す `uv sync --locked --inexact` を使ってください。Python環境を作り直した場合も、次の解析時に導入を確認します。共有ライブラリとwheelが保存済みなら、再ビルドせずwheelを導入します。
+環境の同期には、追加したPythonバインディングを残す `uv sync --locked --inexact` を使ってください。Python環境を作り直した場合は、保存済みの共有ライブラリとwheelを使ってPythonバインディングを再導入できます。
 
 この手順がビルドするソースのバージョンはopenEMS 0.0.36／CSXCAD 0.6.3です。Pythonバインディングのwheelメタデータは0.0.33／0.6.2なので、導入版の確認にはビルドしたソースの版も使います。
 
@@ -52,7 +54,7 @@ uv run maskrf evaluate --mask examples/data/fig3a-mask.csv --out tmp/example-res
 uv run python examples/score_mask.py --mask examples/data/fig3a-mask.csv --target examples/data/lowpass-target.csv --out tmp/example-score
 ```
 
-このスクリプトも新規解析を実行し、同梱の理想ローパスターゲットに対する線形振幅のRMSEを1行で出力します。引数は[evaluateのオプション](docs/usage.ja.md#evaluate-のオプション)と[採点スクリプトのオプション](docs/usage.ja.md#採点スクリプトのオプション)、Python APIや入力形式は[利用方法](docs/usage.ja.md)に記載しています。
+このスクリプトは新規解析を実行し、同梱の理想ローパスターゲットに対する線形振幅のRMSEを1行で出力します。必要に応じてopenEMS・CSXCADを導入するには、`--install-solver` を指定します。[evaluateのオプション](docs/usage.ja.md#evaluate-のオプション) · [採点スクリプトのオプション](docs/usage.ja.md#採点スクリプトのオプション) · [利用方法](docs/usage.ja.md)
 
 ## 図3(a)の再現
 

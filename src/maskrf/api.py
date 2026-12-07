@@ -15,7 +15,7 @@ import numpy as np
 import yaml
 
 from .geometry import load_mask, mask_audit
-from .runtime import prepare_solver
+from .runtime import SolverInstall, prepare_solver
 
 DEFAULT_CONFIG = Path(__file__).resolve().parent / "configs/paper_corrected.yaml"
 
@@ -191,13 +191,28 @@ def load_response(run_dir):
         ) from error
 
 
-def evaluate_mask(mask, out_dir, *, config_path=None):
+def evaluate_mask(mask, out_dir, *, config_path=None, install_solver: bool = False):
     """Evaluate a 16x16 metal mask; preserve inputs, logs and response.json in out_dir.
 
     Defaults to the accepted Fig.3(a) substrate, feeds, shorts and finest mesh.
     This synchronous call always runs a new simulation and may take tens of
     minutes. Existing output paths are refused.
+
+    Set install_solver=True to allow installation when openEMS or CSXCAD is
+    unavailable. With the default policy, an unavailable solver raises
+    SimulationError before the output directory is created.
     """
+    if not isinstance(install_solver, bool):
+        raise TypeError("install_solver must be a bool")
+    return _evaluate_mask(
+        mask,
+        out_dir,
+        config_path=config_path,
+        solver_install="auto" if install_solver else "never",
+    )
+
+
+def _evaluate_mask(mask, out_dir, *, config_path, solver_install: SolverInstall):
     array = read_mask(mask)
     path = Path(config_path or DEFAULT_CONFIG).resolve()
     config = yaml.safe_load(path.read_text())
@@ -213,8 +228,8 @@ def evaluate_mask(mask, out_dir, *, config_path=None):
     if out_dir.exists():
         raise FileExistsError(out_dir)
     try:
-        environment = prepare_solver()
-    except RuntimeError as error:
+        environment = prepare_solver(solver_install=solver_install)
+    except (OSError, RuntimeError) as error:
         raise SimulationError(str(error)) from error
     out_dir.mkdir(parents=True, exist_ok=False)
     np.savetxt(out_dir / "mask.csv", array, delimiter=",", fmt="%d")
@@ -238,6 +253,7 @@ def evaluate_mask(mask, out_dir, *, config_path=None):
             "-m",
             "maskrf",
             "run",
+            "--solver-install=never",
             "--config",
             str(out_dir / "request.yaml"),
             "--out",

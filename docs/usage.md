@@ -61,7 +61,9 @@ s21 = response.s[:, 1, 0]
 print(response.metrics["first_downward_3dB_GHz"])
 ```
 
-`evaluate_mask(mask, out_dir, *, config_path=None)` runs synchronously. Each call starts a new simulation with independent excitation at both ports and requires the openEMS and CSXCAD Python bindings and shared libraries. If they are missing, MaskRF prompts for installation with `(Y/n)`, installs them on confirmation, and continues the simulation. Declining or reaching the end of input raises `SimulationError` before the output directory is created. A default simulation takes tens of minutes or longer. Choose an unused directory for the output.
+`evaluate_mask(mask, out_dir, *, config_path=None, install_solver=False)` runs synchronously. Each call starts a new simulation with independent excitation at both ports. A default simulation takes tens of minutes or longer. Choose an unused directory for the output.
+
+The simulation requires the openEMS and CSXCAD Python bindings and shared libraries. If MaskRF cannot load them, the default raises `SimulationError` before creating the output directory. Pass `install_solver=True` to allow installation without a prompt and continue after the solver loads successfully.
 
 | Return value | Meaning |
 |---|---|
@@ -98,14 +100,25 @@ uv run maskrf evaluate --mask examples/data/fig3a-mask.csv --out tmp/circuit-01
 | `--mask PATH` | Yes | 16×16 mask to evaluate as a CSV, JSON array, or black-and-white PNG |
 | `--out DIR` | Yes | Unused directory for the input, configuration, and response |
 | `--config YAML` | No | Simulation settings. Defaults to the [bundled configuration](../src/maskrf/configs/paper_corrected.yaml) |
+| `--solver-install MODE` | No | [Installation policy](#solver-installation) when openEMS or CSXCAD is unavailable |
 
 You can also invoke the CLI with `uv run python -m maskrf`.
+
+### Solver installation
+
+`--solver-install` controls how `maskrf` commands proceed when they cannot load openEMS or CSXCAD.
+
+| Mode | Behavior |
+|---|---|
+| `prompt` (default) | Ask whether to install with a `(Y/n)` prompt |
+| `auto` | Install without asking, then continue |
+| `never` | Exit with an error |
+
+MaskRF writes installation prompts and progress messages to standard error. If installation fails, it reports the path to the log in the XDG state directory. See the [README](../README.md#installation) for installation locations and required tools.
 
 ### Output files
 
 On success, `evaluate` writes the response JSON to standard output and `response.json`. On failure, it exits with a nonzero status and writes error JSON to standard error. Failures after the simulation starts also produce `error.json`. The output directory stores the input and solver logs.
-
-The first-run installation prompt and progress messages go to standard error. If installation fails, MaskRF displays the path to the log in the XDG state directory. See the [README](../README.md#installation) for the installation locations and required tools.
 
 | Main files | Contents |
 |---|---|
@@ -118,7 +131,7 @@ The first-run installation prompt and progress messages go to standard error. If
 
 ### Inspecting the circuit geometry
 
-`inspect` builds the model and computational grid and exports the geometry before any excitation is run. This example uses a mask CSV and the bundled configuration. Building the model requires the openEMS and CSXCAD Python bindings and shared libraries. If they are missing, MaskRF prompts for installation with `(Y/n)`.
+`inspect` builds the model and computational grid and exports the geometry before any excitation is run. This example uses a mask CSV and the bundled configuration. Building the model requires the openEMS and CSXCAD Python bindings and shared libraries.
 
 ```bash
 uv run maskrf inspect --mask examples/data/fig3a-mask.csv --out tmp/inspect-01
@@ -129,6 +142,7 @@ uv run maskrf inspect --mask examples/data/fig3a-mask.csv --out tmp/inspect-01
 | `--mask PATH` | If `--config` is omitted | 16×16 mask to draw as a CSV, JSON array, or black-and-white PNG |
 | `--config YAML` | If `--mask` is omitted | Settings that define the geometry and grid. Defaults to the bundled configuration |
 | `--out DIR` | No | Output directory. Defaults to `tmp/maskrf-inspect` |
+| `--solver-install MODE` | No | [Installation policy](#solver-installation) when openEMS or CSXCAD is unavailable |
 
 If both options are given, MaskRF reads the metal pattern from `--mask` and the substrate, feed lines, and other settings from the `--config` YAML. If the YAML includes the mask path, `inspect --config YAML` is enough.
 
@@ -173,7 +187,7 @@ The script linearly interpolates the response magnitude to the target frequencie
 uv run python examples/score_mask.py --mask examples/data/fig3a-mask.csv --target examples/data/lowpass-target.csv --out tmp/score-01
 ```
 
-This command runs a new simulation and scores its response. If openEMS and CSXCAD are missing, it prompts for installation with `(Y/n)`. On success, standard output is a single line containing a float. The script saves the response in `response.json`, the scoring settings, score, and compared magnitudes in `score.json`, and the input target in `target.csv`. On failure, it reports the error on standard error and exits with a nonzero status before printing a score.
+This command runs a new simulation and scores its response. On success, standard output is a single line containing a float. The script saves the response in `response.json`, the scoring settings, score, and compared magnitudes in `score.json`, and the input target in `target.csv`. On failure, it reports the error on standard error and exits with a nonzero status before printing a score.
 
 ### Scoring script options
 
@@ -184,6 +198,7 @@ This command runs a new simulation and scores its response. If openEMS and CSXCA
 | `--out DIR` | Yes | Unused directory for the response and score |
 | `--metric NAME` | No | `rmse`, `mse`, `mae`, or `max`. Defaults to `rmse` |
 | `--config YAML` | No | Simulation settings. Defaults to the bundled configuration |
+| `--install-solver` | No | Allow installation of openEMS and CSXCAD if unavailable |
 
 The target CSV must use one of two column pairs. Frequencies must be positive, strictly increasing, and within the simulated range. Both magnitude formats require finite values. Linear magnitudes must be nonnegative.
 
@@ -199,7 +214,7 @@ The other format is `frequency_GHz,s21_dB`. The script converts dB to linear mag
 
 [lowpass-target.csv](../examples/data/lowpass-target.csv) is an idealized low-pass example from 10–30 GHz in 1 GHz increments. It assigns a magnitude of 1 to the six points from 10–15 GHz and 0 to the 15 points from 16–30 GHz. It serves as a synthetic target. The feasibility of realizing it with a mask circuit remains untested.
 
-In Python, call `examples.score_mask.score_mask(mask, target_path, out_dir, ...) -> float`. This function also runs a new simulation and scores its response.
+In Python, call `examples.score_mask.score_mask(mask, target_path, out_dir, ...) -> float`. This function also runs a new simulation and scores its response. Pass `install_solver=True` to allow installation if needed.
 
 | `--metric` or `metric` | Formula | Units |
 |---|---|---|

@@ -7,8 +7,9 @@ from .geometry import boxes, load_mask, terminal_boxes
 
 
 def build(c, excitation=1):
-    from CSXCAD import ContinuousStructure
-    from openEMS import openEMS
+    # The solver installer supplies these Python bindings at runtime.
+    from CSXCAD import ContinuousStructure  # pyright: ignore[reportMissingImports]
+    from openEMS import openEMS  # pyright: ignore[reportMissingImports]
 
     s = c["substrate"]
     m = c["mesh"]

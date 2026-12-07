@@ -122,6 +122,7 @@ class ExecutionTests(unittest.TestCase):
         process.assert_not_called()
         statuses = json.loads((out / "status.json").read_text())
         self.assertEqual(len(statuses), 1)
+        self.assertIn("--solver-install=never", statuses[0]["command"])
         self.assertEqual(statuses[0]["exit_code"], 0)
         self.assertTrue(statuses[0]["normal_finish"])
         self.assertFalse(statuses[0]["decay_confirmed"])

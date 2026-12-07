@@ -138,7 +138,9 @@ def s21_mae(frequency_hz, s21, target_frequency_hz, target_magnitude) -> float:
     )
 
 
-def score_mask(mask, target_path, out_dir, *, metric="rmse", config_path=None) -> float:
+def score_mask(
+    mask, target_path, out_dir, *, metric="rmse", config_path=None, install_solver=False
+) -> float:
     """Evaluate a mask, save response and score evidence, and return one float.
 
     out_dir must be unused, as required by evaluate_mask. Invalid target CSVs are
@@ -151,7 +153,9 @@ def score_mask(mask, target_path, out_dir, *, metric="rmse", config_path=None) -
     target_frequency_hz, target_magnitude = parse_target_csv(
         target_bytes.decode("utf-8-sig")
     )
-    response = evaluate_mask(mask, out_dir, config_path=config_path)
+    response = evaluate_mask(
+        mask, out_dir, config_path=config_path, install_solver=install_solver
+    )
     value = s21_error(
         response.frequency_Hz,
         response.s[:, 1, 0],
@@ -215,6 +219,11 @@ def main(argv=None):
         type=Path,
         help="Optional simulation YAML; defaults to the adopted lossless RO setup",
     )
+    parser.add_argument(
+        "--install-solver",
+        action="store_true",
+        help="Install openEMS and CSXCAD if unavailable",
+    )
     args = parser.parse_args(argv)
     try:
         value = score_mask(
@@ -223,6 +232,7 @@ def main(argv=None):
             args.out,
             metric=args.metric,
             config_path=args.config,
+            install_solver=args.install_solver,
         )
     except (OSError, ValueError, SimulationError) as error:
         parser.exit(1, f"error: {error}\n")

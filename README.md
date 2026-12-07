@@ -20,9 +20,11 @@ The automatic build targets Ubuntu 24.04 on x86_64. It requires `uv`, `git`, `cm
 uv sync --locked --inexact
 ```
 
-If MaskRF cannot load openEMS or CSXCAD when you first run an analysis, it asks whether to install them using a `(Y/n)` prompt. Press Enter or type `y` to install and continue. Typing `n` or reaching the end of input cancels the operation. Displaying help and loading saved responses work even when the bindings are absent.
+By default, the `maskrf` CLI asks whether to install openEMS and CSXCAD if it cannot load them. Press Enter or type `y` at the `(Y/n)` prompt to install and continue. Typing `n` or reaching the end of input cancels the operation. For unattended installation, pass `--solver-install=auto` in the CLI or `install_solver=True` to `evaluate_mask`. [CLI installation modes](docs/usage.md#solver-installation) · [Python API](docs/usage.md#2-python-api)
 
-When you accept the installation, MaskRF builds the shared libraries and Python bindings from a pinned openEMS-Project v0.0.36 commit. It extracts the required Ubuntu packages into user directories and installs the bindings into the Python environment running the command. The installation prompt displays the locations of the installation and the log.
+Help and saved responses are available before solver installation.
+
+When you allow installation, MaskRF builds the shared libraries and Python bindings from a pinned openEMS-Project v0.0.36 commit. It extracts the required Ubuntu packages into user directories and installs the bindings into the Python environment running the command. MaskRF displays the log path when installation starts.
 
 MaskRF follows the XDG Base Directory specification. [XDG Base Directory specification](https://specifications.freedesktop.org/basedir/latest/)
 
@@ -34,7 +36,7 @@ MaskRF follows the XDG Base Directory specification. [XDG Base Directory specifi
 
 An empty XDG variable or a relative path also selects the default location. MaskRF configures shared library loading.
 
-Use `uv sync --locked --inexact` to sync the environment and keep the installed bindings. If you recreate the Python environment, the next analysis prompts for installation again. MaskRF reuses the saved wheels when the shared libraries and wheels are already available.
+Use `uv sync --locked --inexact` to sync the environment and keep the installed bindings. If you recreate the Python environment, MaskRF can reinstall the bindings from the saved wheels when the shared libraries are already available.
 
 This procedure builds openEMS 0.0.36 and CSXCAD 0.6.3. The binding wheels report versions 0.0.33 and 0.6.2 respectively, so check the source versions when identifying the installation.
 
@@ -52,7 +54,7 @@ To run a new analysis and score the result against a target, use the scoring scr
 uv run python examples/score_mask.py --mask examples/data/fig3a-mask.csv --target examples/data/lowpass-target.csv --out tmp/example-score
 ```
 
-The script runs a new analysis and prints the linear-magnitude RMSE against the bundled ideal low-pass target on one line. The usage guide lists the arguments, Python API, and input formats. [Evaluate options](docs/usage.md#evaluate-options) · [Scoring script options](docs/usage.md#scoring-script-options) · [Usage guide](docs/usage.md)
+The script runs a new analysis and prints the linear-magnitude RMSE against the bundled ideal low-pass target on one line. Pass `--install-solver` to allow the script to install openEMS and CSXCAD if needed. [Evaluate options](docs/usage.md#evaluate-options) · [Scoring script options](docs/usage.md#scoring-script-options) · [Usage guide](docs/usage.md)
 
 ## Reproducing Fig. 3(a)
 

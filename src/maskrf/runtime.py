@@ -12,9 +12,11 @@ import sysconfig
 import time
 from dataclasses import dataclass
 from pathlib import Path
+from typing import Literal
 
 OPENEMS_VERSION = "0.0.36"
 INSTALL_SUBDIR = f"maskrf/openems-{OPENEMS_VERSION}"
+SolverInstall = Literal["prompt", "auto", "never"]
 
 
 @dataclass(frozen=True)
@@ -94,7 +96,7 @@ def _confirm_install() -> bool:
         file=sys.stderr,
     )
     while True:
-        print("インストールしますか？ (Y/n): ", file=sys.stderr, end="", flush=True)
+        print("インストールしますか？ (Y/n):", file=sys.stderr, flush=True)
         try:
             answer = input().strip().lower()
         except EOFError:
@@ -182,13 +184,16 @@ def _install_solver(environment: dict[str, str]) -> Path | None:
         return log_path
 
 
-def prepare_solver() -> dict[str, str]:
-    """Return the solver environment, installing only after an affirmative answer."""
+def prepare_solver(*, solver_install: SolverInstall = "prompt") -> dict[str, str]:
+    """Return the solver environment, installing a missing solver when permitted."""
     environment = solver_environment()
     if _probe(environment):
         return environment
-    if not _confirm_install():
-        raise RuntimeError("openEMS・CSXCADが必要です。インストールを中止しました")
+    if solver_install == "prompt":
+        if not _confirm_install():
+            raise RuntimeError("openEMS・CSXCADが必要です。インストールを中止しました")
+    elif solver_install != "auto":
+        raise RuntimeError("openEMS・CSXCADが未導入か、読み込めません")
     log_path = _install_solver(environment)
     importlib.invalidate_caches()
     if not _probe(environment):

@@ -61,7 +61,9 @@ s21 = response.s[:, 1, 0]
 print(response.metrics["first_downward_3dB_GHz"])
 ```
 
-`evaluate_mask(mask, out_dir, *, config_path=None)` は同期処理である。毎回、両ポートを独立に励振して新規解析するため、openEMS・CSXCADのPythonバインディングと共有ライブラリが必要になる。未導入なら `(Y/n)` で導入を確認し、承諾後にインストールして解析を続ける。拒否または入力なしの終了では `SimulationError` となり、出力先は作成しない。標準設定の解析は数十分以上かかる。出力先は未使用のディレクトリにする。
+`evaluate_mask(mask, out_dir, *, config_path=None, install_solver=False)` は同期処理である。呼び出すたびに両ポートを独立に励振して新規解析する。標準設定の解析は数十分以上かかる。出力先は未使用のディレクトリにする。
+
+解析にはopenEMS・CSXCADのPythonバインディングと共有ライブラリが必要である。読み込めない場合、既定では出力先を作成する前に `SimulationError` を送出する。`install_solver=True` を指定すると、確認なしで導入し、読み込みに成功したら解析を続ける。
 
 | 戻り値 | 内容 |
 |---|---|
@@ -98,14 +100,25 @@ uv run maskrf evaluate --mask examples/data/fig3a-mask.csv --out tmp/circuit-01
 | `--mask PATH` | 必須 | 評価する16×16マスク。CSV・JSON・白黒PNGのいずれか |
 | `--out DIR` | 必須 | 入力・設定と応答を保存する未使用のディレクトリ |
 | `--config YAML` | 任意 | 解析設定。省略時は[同梱の標準設定](../src/maskrf/configs/paper_corrected.yaml)を使う |
+| `--solver-install MODE` | 任意 | openEMS・CSXCADを読み込めない場合の[導入設定](#ソルバの導入) |
 
 CLIは `uv run python -m maskrf` からも呼び出せる。
+
+### ソルバの導入
+
+`maskrf` コマンドがopenEMS・CSXCADを読み込めないときの動作は、`--solver-install` で指定する。
+
+| 値 | 動作 |
+|---|---|
+| `prompt`（既定） | `(Y/n)` で導入を確認する |
+| `auto` | 確認なしで導入し、処理を続ける |
+| `never` | エラーで終了する |
+
+導入の確認と進捗は標準エラーに表示する。導入に失敗した場合はXDGの状態ディレクトリに保存したログの場所を示す。保存先と必要なツールは[README](../README.ja.md#導入)を参照する。
 
 ### 保存される結果
 
 `evaluate` は成功時に応答JSONを標準出力と `response.json` に返す。失敗時は非ゼロ終了となり、エラーJSONを標準エラーに出す。解析開始後の失敗は `error.json` にも残す。入力やソルバのログは出力先へ保存する。
-
-初回の導入確認と進捗案内は標準エラーに表示する。導入に失敗した場合はXDGの状態ディレクトリに保存したログの場所を示す。保存先と必要なツールは[README](../README.ja.md#導入)を参照する。
 
 | 主なファイル | 内容 |
 |---|---|
@@ -118,7 +131,7 @@ CLIは `uv run python -m maskrf` からも呼び出せる。
 
 ### inspect で回路形状を確認する
 
-`inspect` は解析モデルと計算格子を組み立て、励振を実行せずに形状図を出力する。次の例はマスクCSVと同梱の標準設定を使う。モデルの組み立てにはopenEMS・CSXCADのPythonバインディングと共有ライブラリが必要で、未導入の場合は `(Y/n)` で導入を確認する。
+`inspect` は解析モデルと計算格子を組み立て、励振を実行せずに形状図を出力する。次の例はマスクCSVと同梱の標準設定を使う。モデルの組み立てにはopenEMS・CSXCADのPythonバインディングと共有ライブラリが必要である。
 
 ```bash
 uv run maskrf inspect --mask examples/data/fig3a-mask.csv --out tmp/inspect-01
@@ -129,6 +142,7 @@ uv run maskrf inspect --mask examples/data/fig3a-mask.csv --out tmp/inspect-01
 | `--mask PATH` | `--config` 省略時に必須 | 描画する16×16マスク。CSV・JSON・白黒PNGのいずれか |
 | `--config YAML` | `--mask` 省略時に必須 | 形状と計算格子を定義する解析設定。省略時は同梱の標準設定 |
 | `--out DIR` | 任意 | 出力先。省略時は `tmp/maskrf-inspect` |
+| `--solver-install MODE` | 任意 | openEMS・CSXCADを読み込めない場合の[導入設定](#ソルバの導入) |
 
 両方を指定すると、金属パターンは `--mask` のファイルから、基板・給電線などの条件は `--config` のYAMLから読み込む。設定YAMLにマスクのパスが含まれていれば、`inspect --config YAML` でも描画できる。
 
@@ -173,7 +187,7 @@ RMSE = sqrt(sum(e[k]**2) / N)
 uv run python examples/score_mask.py --mask examples/data/fig3a-mask.csv --target examples/data/lowpass-target.csv --out tmp/score-01
 ```
 
-このコマンドは新規解析と採点を実行し、openEMS・CSXCADが未導入なら `(Y/n)` で導入を確認する。成功時の標準出力はfloatの1行だけで、応答は `response.json`、採点条件・値・比較振幅は `score.json`、入力ターゲットは `target.csv` に保存する。失敗時は標準エラーと非ゼロ終了になり、floatを返さない。
+このコマンドは新規解析と採点を実行する。成功時の標準出力はfloatの1行で、応答は `response.json`、採点条件・値・比較振幅は `score.json`、入力ターゲットは `target.csv` に保存する。失敗時は標準エラーに理由を表示し、非ゼロで終了する。
 
 ### 採点スクリプトのオプション
 
@@ -184,6 +198,7 @@ uv run python examples/score_mask.py --mask examples/data/fig3a-mask.csv --targe
 | `--out DIR` | 必須 | 応答と採点結果を保存する未使用のディレクトリ |
 | `--metric NAME` | 任意 | `rmse`・`mse`・`mae`・`max`。省略時は `rmse` |
 | `--config YAML` | 任意 | 解析設定。省略時は同梱の標準設定を使う |
+| `--install-solver` | 任意 | openEMS・CSXCADを読み込めない場合に導入を許可する |
 
 ターゲットCSVには次のいずれかの2列を指定する。周波数は正の昇順・重複なしとし、解析範囲内に置く。振幅とdBは有限値を必要とし、線形振幅は0以上とする。
 
@@ -199,7 +214,7 @@ frequency_GHz,s21_magnitude
 
 [lowpass-target.csv](../examples/data/lowpass-target.csv)は10–30 GHzを1 GHz間隔で指定し、10–15 GHzの6点を1、16–30 GHzの15点を0とした理想ローパスの例である。原論文から取得したターゲット配列やHFSS応答ではなく、マスク回路による実現可能性も確認していない。
 
-Pythonでは `examples.score_mask.score_mask(mask, target_path, out_dir, ...) -> float` を呼び出せる。この関数も新規解析と採点を実行する。
+Pythonでは `examples.score_mask.score_mask(mask, target_path, out_dir, ...) -> float` を呼び出せる。この関数も新規解析と採点を実行する。必要に応じてソルバを導入するには `install_solver=True` を指定する。
 
 | `--metric`／`metric` | 計算式 | 単位 |
 |---|---|---|
