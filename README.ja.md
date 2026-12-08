@@ -101,6 +101,8 @@ uv build --out-dir tmp/dist
 
 テストには[同梱の保存済み応答](tests/fixtures/README.ja.md)を使うため、openEMS・CSXCADの導入や過去の解析結果は不要です。
 
+[リリース手順](docs/releasing.ja.md)
+
 ## ディレクトリ構成
 
 | 場所 | 内容 |

@@ -97,7 +97,6 @@ wheels = [
 
 [[package]]
 name = "maskrf"
-version = "0.1.0"
 source = { editable = "." }
 dependencies = [
     { name = "h5py" },

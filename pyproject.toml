@@ -1,9 +1,10 @@
 [project]
 name = "maskrf"
-version = "0.1.0"
+dynamic = ["version"]
 description = "RF S-parameter simulation from binary metal masks with openEMS"
 readme = "README.md"
-license = {text = "GPL-3.0-or-later"}
+license = "GPL-3.0-or-later"
+license-files = ["LICENSE"]
 requires-python = ">=3.12,<3.13"
 dependencies = [
     "numpy==1.26.4",
@@ -18,30 +19,35 @@ dependencies = [
 maskrf = "maskrf.__main__:main"
 
 [build-system]
-requires = ["setuptools==75.8.0"]
-build-backend = "setuptools.build_meta"
+requires = ["hatchling==1.33.0", "hatch-vcs==0.5.0"]
+build-backend = "hatchling.build"
 
-[tool.setuptools.packages.find]
-where = ["src"]
+[tool.hatch.version]
+source = "vcs"
+fallback-version = "0.0.0.dev0"
 
-[tool.setuptools.package-data]
-maskrf = ["configs/*.yaml", "data/*.csv"]
+[tool.hatch.build.targets.sdist]
+include = ["/src/maskrf", "/scripts", "/tests/test_*.py"]
 
-[tool.setuptools.data-files]
-"share/maskrf/scripts" = [
-    "scripts/bootstrap.sh",
-    "scripts/build_native.sh",
-    "scripts/build_bindings.sh",
-    "scripts/paths.sh",
-    "scripts/repair_library_links.py",
-    "scripts/requirements-native.txt",
-]
+[tool.hatch.build.targets.wheel]
+packages = ["src/maskrf"]
+
+[tool.hatch.build.targets.wheel.shared-data]
+"scripts/bootstrap.sh" = "share/maskrf/scripts/bootstrap.sh"
+"scripts/build_native.sh" = "share/maskrf/scripts/build_native.sh"
+"scripts/build_bindings.sh" = "share/maskrf/scripts/build_bindings.sh"
+"scripts/paths.sh" = "share/maskrf/scripts/paths.sh"
+"scripts/repair_library_links.py" = "share/maskrf/scripts/repair_library_links.py"
+"scripts/requirements-native.txt" = "share/maskrf/scripts/requirements-native.txt"
 
 [dependency-groups]
 dev = [
     "pyright>=1.1.414",
     "ruff>=0.16.10",
 ]
+
+[tool.uv]
+cache-keys = [{ file = "pyproject.toml" }, { git = { commit = true, tags = true } }]
 
 [tool.ruff]
 target-version = "py312"

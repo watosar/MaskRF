@@ -101,6 +101,8 @@ uv build --out-dir tmp/dist
 
 The tests use bundled response data and run without openEMS, CSXCAD, or previous run outputs. [Saved response fixture](tests/fixtures/README.md)
 
+[Release procedure](docs/releasing.md)
+
 ## Repository layout
 
 | Directory | Contents |
